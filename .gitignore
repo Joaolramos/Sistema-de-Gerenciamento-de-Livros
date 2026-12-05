@@ -1,0 +1,26 @@
+# Ambientes Python e arquivos gerados
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Configurações e credenciais locais
+.env
+.env.*
+!.env.example
+.aws/
+
+# Dados locais: usuários, senhas, empréstimos e conversas
+app/controllers/db/*.json
+
+# Ferramentas e arquivos do sistema
+.codex/
+.agents/
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
