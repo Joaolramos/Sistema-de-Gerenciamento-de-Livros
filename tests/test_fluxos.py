@@ -3,12 +3,13 @@ import importlib.util
 import io
 import json
 import os
+from html.parser import HTMLParser
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from wsgiref.util import setup_testing_defaults
 from unittest.mock import patch
 
@@ -35,11 +36,19 @@ class FluxosTest(unittest.TestCase):
         sys.path.remove(str(cls.folder))
         cls.temp.cleanup()
 
+    def setUp(self):
+        # Cada teste começa com dados vazios dentro da cópia temporária.
+        for data_file in (self.folder / 'app/controllers/db').glob('*.json'):
+            data_file.unlink()
+        self.route.ctl = self.route.Application()
+
     def request(self, path, method='GET', data=None, cookie='', as_json=False):
         body = (json.dumps(data) if as_json else urlencode(data or {})).encode()
+        url = urlsplit(path)
         environ = {}
         setup_testing_defaults(environ)
-        environ.update(PATH_INFO=path, REQUEST_METHOD=method, SERVER_PROTOCOL="HTTP/1.1",
+        environ.update(PATH_INFO=url.path, QUERY_STRING=url.query,
+                       REQUEST_METHOD=method, SERVER_PROTOCOL="HTTP/1.1",
                        CONTENT_LENGTH=str(len(body)),
                        CONTENT_TYPE='application/json' if as_json else 'application/x-www-form-urlencoded',
                        HTTP_COOKIE=cookie, **{'wsgi.input': io.BytesIO(body)})
@@ -53,6 +62,26 @@ class FluxosTest(unittest.TestCase):
             if hasattr(response, 'close'):
                 response.close()
         return result
+
+    def assert_page_links_work(self, page, cookie):
+        class Links(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.paths = set()
+
+            def handle_starttag(self, tag, attrs):
+                href = dict(attrs).get('href', '')
+                if tag == 'a' and href.startswith('/') and not href.startswith('//'):
+                    self.paths.add(href)
+
+        result = self.request(page, cookie=cookie)
+        self.assertEqual(result['status'], 200, page)
+        links = Links()
+        links.feed(result['body'])
+        for href in links.paths:
+            with self.subTest(page=page, href=href):
+                self.assertLess(self.request(href, cookie=cookie)['status'], 400)
+        return result['body']
 
     def test_biblioteca(self):
         self.assertEqual(self.request('/portal')['status'], 200)
@@ -115,6 +144,50 @@ class FluxosTest(unittest.TestCase):
             self.assertTrue(any(call.args[0] == 'receive_message' for call in emit.call_args_list))
             chat.disconnect('teste')
             self.assertNotIn('teste', chat.connected_users)
+
+    def test_interface_unicode_e_navegacao(self):
+        registration = dict(username='João Ficção', email='unicode@example.com',
+                            password='senha-açúcar', confirm_password='senha-açúcar')
+        self.assertEqual(self.request('/register', 'POST', registration)['status'], 200)
+        self.assertEqual(self.route.ctl.get_users()[0]['username'], registration['username'])
+        login = dict(email=registration['email'], password=registration['password'])
+        result = self.request('/portal', 'POST', login)
+        self.assertEqual(result['status'], 200)
+        cookie = result['headers']['Set-Cookie'].split(';')[0]
+
+        # Inclui links exibidos apenas quando as listas estão vazias.
+        pages = ['/portal', '/register', '/gerenciamento', '/ver_livros',
+                 '/ver_usuarios', '/emprestar_livro', '/ver_emprestimos',
+                 '/devolucao', '/historico_devolucoes', '/perfil', '/cadastrar_livro']
+        for page in pages:
+            with self.subTest(empty_page=page):
+                self.assert_page_links_work(page, cookie)
+
+        book = dict(title='Introdução à Ciência', author='José Ficção',
+                    publisher='Edição Acadêmica', year='2020', isbn='123456')
+        result = self.request('/cadastrar_livro', 'POST', book)
+        self.assertEqual(result['status'], 200, result['body'])
+        saved = self.route.ctl.get_books()[0]
+        for field in ['title', 'author', 'publisher']:
+            self.assertEqual(saved[field], book[field])
+        self.assertIn(book['title'], self.assert_page_links_work('/ver_livros', cookie))
+
+        loan = dict(email=login['email'], book_id=saved['id'])
+        self.assertEqual(self.request('/emprestar_livro', 'POST', loan, as_json=True)['status'], 200)
+        for page in ['/ver_livros', '/ver_emprestimos', '/devolucao', '/gerenciamento']:
+            with self.subTest(loan_page=page):
+                self.assertIn(book['title'], self.assert_page_links_work(page, cookie))
+        # Um exemplar emprestado deixa de aparecer no seletor de livros disponíveis.
+        self.assertNotIn(book['title'], self.request('/emprestar_livro', cookie=cookie)['body'])
+        loan_id = self.route.ctl.get_loans()[0]['loan_id']
+        returned = dict(loan_id=loan_id, return_date='2026-12-05')
+        self.assertEqual(self.request('/devolver_livro', 'POST', returned, as_json=True)['status'], 200)
+        self.assertIn(book['title'], self.assert_page_links_work('/historico_devolucoes', cookie))
+        self.assertIn(book['title'], self.request('/emprestar_livro', cookie=cookie)['body'])
+
+        profile = dict(username='João Atualização', email=login['email'], password='', confirm_password='')
+        self.assertEqual(self.request('/perfil', 'POST', profile, cookie)['status'], 303)
+        self.assertIn(profile['username'], self.request('/perfil', cookie=cookie)['body'])
 
 
 if __name__ == '__main__':

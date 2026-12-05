@@ -28,10 +28,10 @@ def helper(info=None):
 
 @app.route('/register', method='POST')
 def register():
-    username = request.forms.get('username')
-    email = request.forms.get('email')  # Captura o e-mail
-    password = request.forms.get('password')
-    confirm_password = request.forms.get('confirm_password')
+    username = request.forms.getunicode('username')
+    email = request.forms.getunicode('email')  # Captura o e-mail
+    password = request.forms.getunicode('password')
+    confirm_password = request.forms.getunicode('confirm_password')
 
     # Verifica se as senhas coincidem
     if password != confirm_password:
@@ -67,8 +67,8 @@ def login():
 
 @app.route('/portal', method='POST')
 def action_portal():
-    email = request.forms.get('email')
-    password = request.forms.get('password')
+    email = request.forms.getunicode('email')
+    password = request.forms.getunicode('password')
 
     result = ctl.authenticate_user(email, password)
     if result:
@@ -94,11 +94,11 @@ def cadastrar_livro():
     elif request.method == 'POST':
         response.content_type = 'application/json'
 
-        title = request.forms.get('title')
-        author = request.forms.get('author')
-        publisher = request.forms.get('publisher')
-        year = request.forms.get('year')
-        isbn = request.forms.get('isbn')
+        title = request.forms.getunicode('title')
+        author = request.forms.getunicode('author')
+        publisher = request.forms.getunicode('publisher')
+        year = request.forms.getunicode('year')
+        isbn = request.forms.getunicode('isbn')
 
         new_book = ctl.register_book(title, author, publisher, year, isbn)
 
@@ -112,7 +112,7 @@ def cadastrar_livro():
 @app.route('/ver_livros', method='GET')
 def ver_livros():
     books = ctl.get_books()
-    return template("app/views/html/ver_livros", books=books)  # Renderiza o template
+    return template("app/views/html/ver_livros", books=books, loaned_ids={loan["book_id"] for loan in ctl.get_loans()})  # Renderiza o template
 
 @app.route('/ver_usuarios', method='GET')
 def ver_usuarios():
@@ -136,13 +136,13 @@ def gerenciamento():
     usuarios = ctl.get_users()
 
     # Passar o usuário logado para o template
-    return template('app/views/html/gerenciamento', books=books, usuarios=usuarios, current_user=current_user)
+    return template('app/views/html/gerenciamento', books=books, usuarios=usuarios, current_user=current_user, emprestimos=ctl.get_loans(), historico=ctl.get_returned_loans(), loaned_ids={loan['book_id'] for loan in ctl.get_loans()})
 
 
 @app.route('/emprestar_livro', method=['GET', 'POST'])
 def emprestar_livro():
     if request.method == 'GET':
-        return template("app/views/html/emprestar_livro")  # Renderiza o template
+        return template("app/views/html/emprestar_livro", usuarios=ctl.get_users(), books=[book for book in ctl.get_books() if book["id"] not in {loan["book_id"] for loan in ctl.get_loans()}])  # Renderiza o template
 
     try:
         data = request.json
@@ -173,7 +173,7 @@ def emprestar_livro():
 @app.route('/ver_emprestimos')
 def ver_emprestimos():
     emprestimos = ctl.get_loans()  # Certifique-se de estar chamando o método correto
-    return template('app/views/html/emprestimos', emprestimos=emprestimos)
+    return template('app/views/html/emprestimos', emprestimos=emprestimos, books_by_id={book['id']: book for book in ctl.get_books()})
 
 
 @app.route('/devolver_livro', method='POST')
@@ -201,13 +201,13 @@ def devolver_livro():
 @app.route('/devolucao', method='GET')
 def devolucao():
     emprestimos = ctl.get_loans()  # Pegando os empréstimos
-    return template('app/views/html/devolucao', emprestimos=emprestimos)
+    return template('app/views/html/devolucao', emprestimos=emprestimos, books_by_id={book['id']: book for book in ctl.get_books()})
     
 
 @app.route('/historico_devolucoes', method='GET')
 def historico_devolucoes():
     historico = ctl.get_returned_loans()
-    return template('app/views/html/historico_devolucoes', historico=historico)
+    return template('app/views/html/historico_devolucoes', historico=historico, books_by_id={book['id']: book for book in ctl.get_books()})
 
 
 @app.route('/perfil', method='GET')
@@ -225,10 +225,10 @@ def atualizar_perfil():
     if not user:
         redirect('/portal')
 
-    new_username = request.forms.get('username')
-    new_email = request.forms.get('email')
-    new_password = request.forms.get('password')
-    confirm_password = request.forms.get('confirm_password')
+    new_username = request.forms.getunicode('username')
+    new_email = request.forms.getunicode('email')
+    new_password = request.forms.getunicode('password')
+    confirm_password = request.forms.getunicode('confirm_password')
     
     if new_password and new_password != confirm_password:
         response.status = 400

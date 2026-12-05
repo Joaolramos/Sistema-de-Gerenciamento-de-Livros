@@ -1,102 +1,49 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perfil do Usuário</title>
-</head>
-<body>
-    <h1>Perfil do Usuário</h1>
-    % if defined('error'):
-    <p role="alert">{{error}}</p>
-    % end
-    
-    <p><strong>Nome:</strong> {{user.username}}</p>
-    <p><strong>E-mail:</strong> {{user.email}}</p>
-    
-    <form id="updateProfileForm">
-        <label for="username">Novo Nome:</label>
-        <input type="text" id="username" name="username" value="{{user.username}}" required>
-        
-        <label for="email">Novo E-mail:</label>
-        <input type="email" id="email" name="email" value="{{user.email}}" required>
-        
-        <label for="password">Nova Senha:</label>
-        <input type="password" id="password" name="password">
-        
-        <label for="confirmPassword">Confirme a Nova Senha:</label>
-        <input type="password" id="confirmPassword" name="confirm_password">
-        
-        <button type="submit">Salvar</button>
+% rebase('app/views/html/layout', title='Meu perfil', subtitle='Seus dados, sempre atualizados.', active='perfil', auth=False)
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Informações da conta</h2>
+            <p class="muted">Atualize seu nome, e-mail ou senha de acesso.</p>
+        </div>
+    </div>
+    <form id="updateProfileForm" method="post" action="/perfil">
+        % if defined('error') and error:
+        <p class="alert" role="alert">{{error}}</p>
+        % end
+        <div class="form-grid">
+            <div class="field">
+                <label for="username">Nome</label>
+                <input type="text" id="username" name="username" value="{{user.username}}" autocomplete="name" required>
+            </div>
+            <div class="field">
+                <label for="email">E-mail</label>
+                <input type="email" id="email" name="email" value="{{user.email}}" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label for="password">Nova senha <span class="muted">(opcional)</span></label>
+                <input type="password" id="password" name="password" autocomplete="new-password" aria-describedby="password-help">
+                <p class="help" id="password-help">Deixe em branco para manter sua senha atual.</p>
+            </div>
+            <div class="field">
+                <label for="confirmPassword">Confirme a nova senha</label>
+                <input type="password" id="confirmPassword" name="confirm_password" autocomplete="new-password">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="button" type="submit">Salvar alterações</button>
+            <a class="button secondary" href="/gerenciamento">Cancelar</a>
+        </div>
     </form>
-
-    <form id="deleteProfileForm">
-        <button type="submit">Excluir Conta</button>
+</section>
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Excluir conta</h2>
+            <p class="muted">A exclusão remove sua conta e encerra o acesso atual. Essa ação não pode ser desfeita.</p>
+        </div>
+    </div>
+    <form id="deleteProfileForm" method="post" action="/perfil/excluir" data-ajax data-next="/portal" data-confirm="Tem certeza de que deseja excluir sua conta? Esta ação não pode ser desfeita.">
+        <p class="alert" data-feedback role="status" hidden></p>
+        <button class="button danger" type="submit">Excluir minha conta</button>
     </form>
-
-    <script>
-        document.getElementById('updateProfileForm').addEventListener('submit', async function(event) {
-            event.preventDefault();
-            const formData = new FormData(this);
-
-            const password = document.getElementById('password').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
-
-            if (password && password !== confirmPassword) {
-                alert("As senhas não coincidem.");
-                return;
-            }
-
-            try {
-                const response = await fetch('/perfil', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const contentType = response.headers.get("content-type");
-
-                if (response.redirected) {
-                    window.location.href = response.url;
-                } else if (contentType && contentType.includes("application/json")) {
-                    const data = await response.json();
-                    if (data.success) {
-                        window.location.href = "/gerenciamento";
-                    } else {
-                        alert(data.message);
-                    }
-                } else {
-                    const html = await response.text();
-                    document.documentElement.innerHTML = html;
-                }
-            } catch (error) {
-                alert("Erro ao atualizar perfil: " + error);
-            }
-        });
-
-        document.getElementById('deleteProfileForm').addEventListener('submit', async function(event) {
-            event.preventDefault();
-
-            if (!confirm("Tem certeza de que deseja excluir sua conta? Esta ação não pode ser desfeita.")) {
-                return;
-            }
-
-            try {
-                const response = await fetch('/perfil/excluir', {
-                    method: 'POST'
-                });
-
-                const data = await response.json();
-                alert(data.message);
-
-                if (data.success) {
-                    window.location.href = data.redirect;
-                }
-            } catch (error) {
-                alert("Erro ao excluir conta: " + error);
-            }
-        });
-    </script>
-    <!-- Botão de voltar -->
-    <button onclick="window.location.href='/gerenciamento'">Voltar</button>
-</body>
-</html>
+</section>

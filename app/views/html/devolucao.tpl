@@ -1,62 +1,46 @@
-<!DOCTYPE html>
-<html lang="pt">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Devolver Livro</title>
-    <link rel="stylesheet" href="/static/css/pagina.css">
-</head>
-<body>
-    <div class="container">
-        <h2>Devolver Livro</h2>
-
-        <form id="devolucaoForm">
-            <label for="loan_id">ID do Empréstimo:</label>
-            <input type="text" id="loan_id" name="loan_id" required>
-
-            <label for="return_date">Data de Devolução:</label>
-            <input type="date" id="return_date" name="return_date" required>
-
-            <button type="submit">Devolver Livro</button>
-        </form>
-
-        <p id="responseMessage"></p>
-
-        <a href="/historico_devolucoes">
-            <button>Ver Histórico de Devoluções</button>
-        </a>
-
-        <a href="/gerenciamento">Voltar</a>
+% from datetime import date
+% rebase('app/views/html/layout', title='Registrar devolução', subtitle='De volta à estante, pronto para o próximo leitor.', active='devolucoes', auth=False)
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Finalize um empréstimo</h2>
+            <p class="muted">Selecione o livro e confirme a data da devolução.</p>
+        </div>
+        <a class="text-link" href="/historico_devolucoes">Ver histórico</a>
     </div>
-
-    <script>
-        document.getElementById("devolucaoForm").addEventListener("submit", async function(event) {
-            event.preventDefault();
-            
-            const loanId = document.getElementById("loan_id").value;
-            const returnDate = document.getElementById("return_date").value;
-
-            const response = await fetch("/devolver_livro", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ loan_id: loanId, return_date: returnDate })
-            });
-
-            const result = await response.json();
-            const messageElement = document.getElementById("responseMessage");
-
-            if (result.success) {
-                messageElement.style.color = "green";
-                document.getElementById("loan_id").value = "";
-                document.getElementById("return_date").value = "";
-                setTimeout(() => location.reload(), 1000);
-            } else {
-                messageElement.style.color = "red";
-            }
-
-            messageElement.textContent = result.message;
-        });
-    </script>
-    
-</body>
-</html>
+    % if not emprestimos:
+    <div class="empty-state">
+        <h3>Tudo em dia por aqui</h3>
+        <p>Não há empréstimos em aberto para devolver.</p>
+        <a class="button secondary" href="/emprestar_livro">Novo empréstimo</a>
+    </div>
+    % end
+    <form id="devolucaoForm" method="post" action="/devolver_livro" data-ajax data-json data-next="/historico_devolucoes">
+        <div class="form-grid">
+            <div class="field">
+                <label for="loan_id">Empréstimo em aberto</label>
+                <select id="loan_id" name="loan_id" required>
+                    <option value="" disabled selected>Selecione um empréstimo</option>
+                    % for emprestimo in emprestimos:
+                    % book = books_by_id.get(emprestimo['book_id'], {})
+                    <option value="{{emprestimo['loan_id']}}">{{book.get('title', 'Livro sem título')}} · {{emprestimo['user_email']}}</option>
+                    % end
+                </select>
+            </div>
+            <div class="field">
+                <label for="return_date">Data da devolução</label>
+                <input type="date" id="return_date" name="return_date" value="{{date.today().isoformat()}}" required>
+            </div>
+        </div>
+        <p class="help">Após a devolução, o livro ficará disponível para um novo empréstimo.</p>
+        <p class="alert" data-feedback role="status" hidden></p>
+        <div class="form-actions">
+            % if emprestimos:
+            <button class="button" type="submit">Confirmar devolução</button>
+            % else:
+            <button class="button" type="submit" disabled>Confirmar devolução</button>
+            % end
+            <a class="button secondary" href="/ver_emprestimos">Cancelar</a>
+        </div>
+    </form>
+</section>

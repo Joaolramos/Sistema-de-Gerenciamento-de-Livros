@@ -22,6 +22,14 @@ Aplicação web em Python para cadastrar usuários e livros, controlar emprésti
 - [Contribuições](#contribuições)
 - [Licença e créditos](#licença-e-créditos)
 
+## Interface
+
+A interface **Estante** usa HTML, CSS e JavaScript, integrada aos templates Bottle, sem etapa de build. Inclui menu compartilhado, painel com contadores reais, busca nas listagens, estados vazios e formulários com feedback. Empréstimos e devoluções usam seletores de livros e leitores, sem necessidade de copiar IDs.
+
+O visual se adapta a telas pequenas; no celular, as linhas das tabelas viram cartões com rótulos. O chat mostra seu estado de conexão e utiliza o mesmo endereço do navegador para conectar à porta 5000.
+
+Arquivos principais: `app/views/html/layout.tpl`, `app/static/css/app.css`, `app/static/js/app.js` e `app/static/js/chat.js`. As páginas de ajuda legadas do BMVC são mantidas separadamente.
+
 ## Funcionalidades
 
 | Área | Implementação existente |
@@ -160,7 +168,7 @@ python route.py
 
 | Serviço | Endereço configurado |
 | --- | --- |
-| Interface web | `http://localhost:8080` |
+| Interface web | `http://127.0.0.1:8080` |
 | Socket.IO | `http://localhost:5000` |
 
 A raiz `/` redireciona para `/portal`. O chat inicia automaticamente; não execute seu servidor separadamente. Encerre com `Ctrl+C` e use `deactivate` para sair do ambiente virtual.
@@ -173,8 +181,8 @@ Com a aplicação iniciada:
 
 1. Acesse `/register` e cadastre um usuário com dados fictícios.
 2. Entre em `/portal` com e-mail e senha.
-3. No gerenciamento, cadastre livros e consulte seus IDs na listagem.
-4. Registre um empréstimo informando e-mail do usuário e ID do livro.
+3. No gerenciamento, cadastre livros e consulte sua disponibilidade no acervo.
+4. Registre um empréstimo selecionando o leitor e um livro disponível.
 5. Consulte os empréstimos ativos e registre uma devolução.
 6. Confira o histórico de devoluções.
 7. Utilize o chat; abra outra sessão de navegador para verificar a comunicação.
@@ -278,7 +286,7 @@ Limitações que permanecem no escopo acadêmico:
 - Persistência JSON e sessões em memória são voltadas a uma instância local, sem transações ou bloqueio de concorrência.
 - Títulos e autores ainda aceitam apenas letras e espaços; ISBN e data de devolução têm validação limitada.
 - Um `books.json` inválido impede o carregamento; faça backup e corrija o conteúdo para uma lista JSON válida.
-- O chat da interface depende do carregamento do cliente Socket.IO pela CDN e usa `localhost:5000`, apropriado ao acesso no próprio computador.
+- O chat da interface depende do carregamento do cliente Socket.IO pela CDN e conecta à porta 5000 no mesmo host usado pelo navegador.
 
 ### Diagnóstico rápido
 
