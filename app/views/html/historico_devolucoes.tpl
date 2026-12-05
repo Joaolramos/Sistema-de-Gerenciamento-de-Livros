@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Histórico de Devoluções</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/css/pagina.css">
 </head>
 <body>
     <h1>Histórico de Livros Devolvidos</h1>

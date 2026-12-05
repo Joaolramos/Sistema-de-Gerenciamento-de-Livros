@@ -41,7 +41,6 @@ class BookDataRecord:
         except (FileNotFoundError, json.JSONDecodeError):
             self.__loans = []
 
-        print("Empréstimos carregados:", self.__loans)  # Debug para verificar os dados
 
 
     def save_books(self):
@@ -112,14 +111,14 @@ class BookDataRecord:
 
     def __validar_titulo_e_autor(self, texto):
         """Valida se o título ou autor contém apenas letras e espaços."""
-        return texto.replace(' ', '').isalpha()
+        return isinstance(texto, str) and texto.replace(' ', '').isalpha()
 
     def __validar_ano(self, ano):
         """Verifica se o ano é um número válido e não está no futuro."""
         try:
             ano_int = int(ano)
             return 0 < ano_int <= datetime.now().year
-        except ValueError:
+        except (ValueError, TypeError):
             return False
 
     def devolver_livro(self, loan_id, return_date):

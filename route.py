@@ -6,24 +6,14 @@ from bottle import Bottle, route, run, request, static_file
 from bottle import redirect, template, response
 import json
 import threading
-import eventlet
-from app.controllers.websocket_server import start_websocket 
-import eventlet
-from app.controllers.websocket_server  import app as ws_app
- # Importa o WebSocket
-
-app = Bottle()
-ctl = Application()
-
-# Iniciar WebSocket em uma thread separada
-# websocket_thread = threading.Thread(target=start_websocket, daemon=True)
-# websocket_thread.start()
-
-import threading
+import os
+from pathlib import Path
 from app.controllers.websocket_server import start_websocket
 
-websocket_thread = threading.Thread(target=start_websocket, daemon=True)
-websocket_thread.start()
+# Os caminhos relativos funcionam mesmo ao iniciar de outro diretório.
+os.chdir(Path(__file__).resolve().parent)
+app = Bottle()
+ctl = Application()
 
 #-----------------------------------------------------------------------------
 # Rotas:
@@ -83,7 +73,7 @@ def action_portal():
     result = ctl.authenticate_user(email, password)
     if result:
         session_id, username = result
-        response.set_cookie('session_id', session_id, httponly=True, secure=True, max_age=3600)
+        response.set_cookie('session_id', session_id, httponly=True, secure=request.urlparts.scheme == 'https', samesite='Lax', path='/', max_age=3600)
         return json.dumps({"success": True, "redirect": "/gerenciamento"})
     else:
         response.status = 401  
@@ -92,7 +82,7 @@ def action_portal():
 @app.route('/logout', method='POST')
 def logout():
     ctl.logout_user()
-    response.delete_cookie('session_id')
+    response.delete_cookie('session_id', path='/')
     redirect('/portal')
 
 
@@ -159,6 +149,7 @@ def emprestar_livro():
         email = data.get('email') if data else None
         book_id = data.get('book_id') if data else None
     except Exception as e:
+        email = None
         book_id = None
 
     if not email:  # Tenta pegar do formulário se JSON não funcionar
@@ -261,7 +252,7 @@ def excluir_perfil():
     resultado = ctl.delete_user(session_id)
 
     if resultado["success"]:
-        response.delete_cookie('session_id')
+        response.delete_cookie('session_id', path='/')
         return json.dumps({"success": True, "message": "Conta excluída com sucesso!", "redirect": "/portal"})
     else:
         response.status = 400
@@ -273,7 +264,7 @@ def get_username():
     if not session_id or not ctl.validate_session(session_id):
         return json.dumps({"success": False, "message": "Usuário não autenticado!"})
 
-    username = ctl.getUserName(session_id)
+    username = ctl.get_current_user(session_id).username
     return json.dumps({"success": True, "username": username})
 @app.route('/get_messages', method='GET')
 def get_messages():
@@ -288,4 +279,6 @@ def get_messages():
 
 
 if __name__ == '__main__':
-    run(app, host='localhost', port=8080, debug=True)
+    websocket_thread = threading.Thread(target=start_websocket, daemon=True)
+    websocket_thread.start()
+    run(app, host=os.environ.get('APP_HOST', 'localhost'), port=8080, debug=True)

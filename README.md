@@ -2,7 +2,7 @@
 
 Aplicação web em Python para cadastrar usuários e livros, controlar empréstimos e devoluções e trocar mensagens em tempo real. O projeto parte da estrutura BMVC e organiza o código em modelos, controladores, templates e arquivos estáticos, com persistência local em JSON.
 
-> **Estado atual:** existem funcionalidades implementadas e pendências que podem impedir seu uso completo, especialmente no login e no Docker. Consulte [Problemas conhecidos](#problemas-conhecidos). Esta documentação descreve o código existente; não representa uma certificação de funcionamento ou prontidão para produção.
+> **Contexto:** projeto acadêmico desenvolvido no terceiro semestre, utilizado como base para uma evolução na disciplina de Grafos. Os fluxos principais foram verificados com dados fictícios: cadastro, login, perfil, livros, empréstimos, devoluções e comunicação do chat. A proposta atual é execução local para estudo e apresentação.
 
 ## Sumário
 
@@ -48,9 +48,9 @@ Não há implementação de reservas, multas, prazo de devolução, edição/exc
 | JSON | Persistência local |
 | Docker | Configuração inicial de contêiner, com pendências |
 
-O Dockerfile declara `python:3.12-slim`. Não há versão mínima formalizada, `requirements.txt` ou versões fixadas das dependências; a compatibilidade do conjunto instalado precisa ser validada no ambiente escolhido.
+Os testes locais foram executados com Python 3.9. As dependências diretas e o Engine.IO estão fixados em `requirements.txt`. O Dockerfile declara Python 3.12; a imagem Docker ainda não foi validada em execução.
 
-As dependências externas importadas pelo backend são `bottle`, `eventlet` e `python-socketio`. O Dockerfile também instala `reportlab`, `jinja2`, `pytz` e `filelock`, sem uso nos módulos Python atuais. A tela de gerenciamento carrega o cliente Socket.IO 4.5.4 via CDN, exigindo internet para esse recurso.
+As dependências externas importadas pelo backend são `bottle`, `eventlet` e `python-socketio`. A tela de gerenciamento carrega o cliente Socket.IO 4.5.4 via CDN, exigindo internet para esse recurso.
 
 ## Arquitetura e orientação a objetos
 
@@ -63,11 +63,11 @@ Fluxo principal: navegador → `route.py` → `Application` → classes de persi
 | `DataRecord` | Carregar/salvar usuários e manter sessões em memória |
 | `BookDataRecord` | Carregar/salvar livros e empréstimos, validar cadastros e registrar devoluções |
 | `UserAccount` | Representar nome, e-mail e senha de um usuário |
-| `SuperAccount` | Esboço de especialização de usuário, sem integração funcional de permissões |
+| `SuperAccount` | Especialização de usuário com permissões; não integrada ao fluxo da interface |
 | `websocket_server.py` | Gerenciar conexões, mensagens e eventos do chat |
 | `app/views/html/` | Definir as páginas da interface |
 
-O projeto demonstra composição em `Application`, que utiliza instâncias de `DataRecord` e `BookDataRecord`, encapsulamento por atributos com prefixo `__` e uma tentativa de herança em `SuperAccount`. A separação MVC é parcial: classes de persistência também implementam regras de negócio e algumas rotas renderizam templates diretamente.
+O projeto demonstra composição em `Application`, que utiliza instâncias de `DataRecord` e `BookDataRecord`, encapsulamento por atributos com prefixo `__` e herança em `SuperAccount`. A separação MVC é parcial: classes de persistência também implementam regras de negócio e algumas rotas renderizam templates diretamente.
 
 ## Estrutura do projeto
 
@@ -76,6 +76,9 @@ Projeto_OO/
 ├── README.md
 ├── .gitignore
 ├── Dockerfile
+├── .dockerignore
+├── requirements.txt
+├── tests/test_fluxos.py
 ├── bmvc_setup.sh
 ├── docker_install.sh
 ├── route.py
@@ -118,7 +121,7 @@ Projeto_OO/
 
 ## Execução local
 
-Os comandos abaixo são para Linux/Bash. É necessário ter Python 3, `pip` e `venv`. Execute os comandos na raiz do projeto: os caminhos dos templates, arquivos estáticos e dados são relativos ao diretório de trabalho.
+Os comandos abaixo são para Linux/Bash. É necessário ter Python 3, `pip` e `venv`. Os comandos abaixo partem da raiz do projeto. O ponto de entrada ajusta o diretório de trabalho para localizar templates e dados mesmo quando chamado por caminho absoluto.
 
 ### 1. Preparar o ambiente
 
@@ -127,7 +130,7 @@ cd /caminho/para/Projeto_OO
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install bottle eventlet python-socketio
+python -m pip install -r requirements.txt
 ```
 
 ### 2. Preparar os dados
@@ -147,7 +150,7 @@ for name in ("user_accounts.json", "books.json", "loans.json", "websocket.json")
 PY
 ```
 
-Use `[]`, não arquivos vazios. JSON inválido em `books.json` não é tratado pelo carregamento atual. Quando o arquivo de usuários está ausente ou inválido, o código cria uma conta Guest em memória; inicializar com `[]` evita esse fallback.
+Use `[]`, não arquivos vazios. JSON inválido em `books.json` não é tratado pelo carregamento atual. Uma instalação nova começa sem usuários; utilize `/register` para criar sua conta.
 
 ### 3. Iniciar
 
@@ -162,11 +165,11 @@ python route.py
 
 A raiz `/` redireciona para `/portal`. O chat inicia automaticamente; não execute seu servidor separadamente. Encerre com `Ctrl+C` e use `deactivate` para sair do ambiente virtual.
 
-O servidor HTTP utiliza `debug=True`. Hosts, portas, caminhos e cookie estão definidos no código; não existe configuração por `.env` implementada. A inicialização não resolve as pendências de login descritas abaixo.
+O servidor HTTP utiliza `debug=True`. As portas são 8080 e 5000. `APP_HOST` permite configurar o endereço de escuta; por padrão é `localhost`, e no Docker é `0.0.0.0`. O cookie funciona em HTTP local e recebe a opção `Secure` em requisições HTTPS. Não há carregamento automático de `.env`.
 
 ## Como utilizar
 
-Após resolver as pendências que afetam o login:
+Com a aplicação iniciada:
 
 1. Acesse `/register` e cadastre um usuário com dados fictícios.
 2. Entre em `/portal` com e-mail e senha.
@@ -203,7 +206,7 @@ Após resolver as pendências que afetam o login:
 | GET | `/perfil` | Exibir perfil da sessão atual |
 | POST | `/perfil` | Formulário: `username`, `email`, `password`, `confirm_password` |
 | POST | `/perfil/excluir` | Excluir conta da sessão atual |
-| GET | `/get_username` | Consultar nome da sessão; implementação com pendência |
+| GET | `/get_username` | Consultar nome do usuário da sessão |
 | GET | `/get_messages` | Retornar histórico do chat em JSON |
 
 As respostas misturam HTML, redirecionamentos e strings JSON. Operações JSON normalmente retornam `success` e `message` ou `redirect`, mas o cabeçalho `Content-Type` não é padronizado. Falhas de validação geralmente usam status 400; login inválido usa 401. Nem todas as rotas exigem autenticação.
@@ -249,57 +252,53 @@ Os JSON são regravados integralmente, sem transações ou bloqueio de concorrê
 
 ## Docker
 
-A configuração atual **precisa de ajustes antes do uso**:
-
-- O Dockerfile executa `startserver.py`, que não existe; o ponto de entrada é `route.py`.
-- Não há cópia de código na imagem; `bmvc_setup.sh` monta um volume em `/bmeta`.
-- Ambos os servidores escutam em `localhost`. Para acesso por portas publicadas do contêiner, precisam escutar em `0.0.0.0` dentro dele.
-- O script publica apenas 8080; o chat também precisa de 5000.
-
-Após ajustar os endereços de escuta, este exemplo substitui o comando de entrada e utiliza o código local por volume:
+O Dockerfile instala `requirements.txt`, copia o código e executa `route.py`. Os servidores escutam em `0.0.0.0` dentro do contêiner. Os JSON locais ficam fora da imagem e são disponibilizados por volume:
 
 ```bash
 docker build -t projeto-oo .
 docker run --rm --name projeto-oo \
   -p 127.0.0.1:8080:8080 \
   -p 127.0.0.1:5000:5000 \
-  -v "$PWD:/bmeta" \
-  projeto-oo python3 route.py
+  -v "$PWD/app/controllers/db:/bmeta/app/controllers/db" \
+  projeto-oo
 ```
 
-O exemplo depende dos ajustes mencionados e publica o acesso apenas na máquina local. Para uma imagem independente desse volume, também será necessário copiar os arquivos para a imagem e definir a persistência dos dados.
+Também é possível executar `bash bmvc_setup.sh`. As portas publicadas ficam restritas à máquina local. A configuração foi corrigida, mas o build e a execução Docker ainda não foram testados; a execução Python local foi verificada.
 
-`docker_install.sh` foi escrito para Ubuntu 20.04 e altera pacotes, repositórios e grupos do sistema. Ele não é necessário para execução local com Python.
+`docker_install.sh` é um script antigo para Ubuntu 20.04 e não é necessário para executar o projeto com Python.
 
 ## Problemas conhecidos
 
-Pendências identificadas pela leitura do código, não corrigidas nesta documentação:
+As correções desta revisão abrangem o template de login, cookie local, preservação da senha ao editar o perfil, consulta de nome da sessão, inicialização do chat, referências de CSS e configuração de entrada do Docker. A classe `SuperAccount` também recebeu correção no construtor.
 
-| Problema | Consequência / ajuste necessário |
-| --- | --- |
-| `portal.tpl` chama `url_for`, não fornecido ao template Bottle | Pode impedir o login de renderizar; usar um caminho válido, como `/static/css/portal.css` |
-| Cookie usa `secure=True`, mas o servidor oferece HTTP | Se o navegador não enviar o cookie nesse contexto, o login não se mantém; configurar HTTPS ou cookie específico para desenvolvimento |
-| Senhas são salvas em texto puro e impressas no console durante o login | Implementar hash de senha e remover logs de credenciais antes de usar dados reais |
-| Rotas de livros, empréstimos, listagens e histórico não exigem sessão | Implementar autenticação/autorização consistente; não há controle funcional de administrador |
-| `/get_username` chama `ctl.getUserName`, ausente em `Application` | Consulta com sessão válida pode falhar; o método existe apenas em `DataRecord` |
-| Atualização de perfil substitui a senha mesmo com campo vazio | Preservar senha anterior quando não houver solicitação de troca |
-| `SuperAccount` chama o construtor da classe base sem os argumentos necessários | A classe não funciona como está; `isAdmin()` também retorna sempre `True` |
-| Algumas telas apontam para `/static/style.css`, inexistente | Corrigir referência ou fornecer o arquivo |
-| Persistência sem bloqueio e sessões em memória | Limita uso concorrente e execução com múltiplos processos |
-| Debug ativo, ausência de proteção CSRF e chat sem autenticação de identidade | Preparar segurança e configuração antes de disponibilizar o serviço publicamente |
+Limitações que permanecem no escopo acadêmico:
+
+- Senhas continuam em texto puro nos JSON; use dados fictícios. Os logs de senhas foram removidos.
+- Não há controle completo de acesso por perfil ou proteção CSRF; o chat utiliza o nome informado pelo cliente.
+- Persistência JSON e sessões em memória são voltadas a uma instância local, sem transações ou bloqueio de concorrência.
+- Títulos e autores ainda aceitam apenas letras e espaços; ISBN e data de devolução têm validação limitada.
+- Um `books.json` inválido impede o carregamento; faça backup e corrija o conteúdo para uma lista JSON válida.
+- O chat da interface depende do carregamento do cliente Socket.IO pela CDN e usa `localhost:5000`, apropriado ao acesso no próprio computador.
 
 ### Diagnóstico rápido
 
-- **`ModuleNotFoundError`:** ative `.venv` e instale as dependências com o mesmo interpretador usado para iniciar.
-- **Template/arquivo não encontrado:** execute na raiz do projeto.
-- **`JSONDecodeError` em livros:** faça backup e corrija `books.json` para uma lista JSON válida.
-- **Porta ocupada:** encerre a instância anterior; alterar a porta do chat também exige atualizar a URL no frontend.
-- **Chat desconectado:** verifique a saída da thread, porta 5000, carregamento do CDN e console do navegador.
-- **Erro no portal ou retorno contínuo ao login:** confira `url_for` e envio do cookie `session_id`.
+- **`ModuleNotFoundError`:** ative `.venv` e execute `python -m pip install -r requirements.txt`.
+- **Porta ocupada:** encerre uma instância anterior antes de iniciar outra.
+- **Chat desconectado:** verifique a saída do servidor, porta 5000, carregamento do CDN e console do navegador.
+
+### Testes automatizados
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Os testes usam uma cópia temporária com dados fictícios, sem alterar os JSON do projeto. Cobrem rotas e templates, login/logout, edição de perfil sem troca de senha, livros, empréstimo duplicado, devolução, recarga dos dados, exclusão de conta e eventos do chat. Não há pipeline de integração contínua configurado.
+
+Também foi realizada uma verificação local dos servidores em execução: acesso HTTP ao portal e entrega de uma mensagem entre dois clientes Socket.IO via WebSocket, com persistência do histórico. Essa verificação não substitui a conferência visual das telas no navegador.
 
 ## Verificação manual
 
-Não há suíte de testes automatizados ou pipeline de integração contínua configurados. Após resolver as pendências, valide com dados fictícios:
+Para conferir a experiência na interface, utilize dados fictícios:
 
 1. Cadastro com senhas diferentes e e-mail duplicado deve falhar.
 2. Login inválido deve retornar 401; login válido deve permitir abrir o gerenciamento.
@@ -369,7 +368,7 @@ Publicar no GitHub compartilha o código. Para disponibilizar a aplicação func
 
 Descreva o problema ou melhoria, desenvolva em uma branch e abra um pull request explicando as alterações e verificações realizadas. Use dados fictícios nos exemplos.
 
-Prioridades: corrigir login e Docker, proteger credenciais e rotas, padronizar respostas, fixar dependências e adicionar testes dos fluxos principais.
+Próxima etapa: definir e implementar a aplicação de grafos sobre esta base. Melhorias de segurança e arquitetura podem ser feitas conforme a necessidade do trabalho.
 
 ## Licença e créditos
 

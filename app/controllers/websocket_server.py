@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
 
+import os
+# O chat local não precisa do resolvedor DNS que conflita com Trio/httpcore.
+os.environ.setdefault("EVENTLET_NO_GREENDNS", "yes")
 import eventlet
+import eventlet.wsgi
 import socketio
 from bottle import Bottle
 import json
 import uuid
 from datetime import datetime
 
-sio = socketio.Server(cors_allowed_origins="*")
+sio = socketio.Server(async_mode="eventlet", cors_allowed_origins="*")
 app = Bottle()
 
 # Envolver o WebSocket com WSGI corretamente
@@ -32,7 +36,7 @@ def save_messages(messages):
 def start_websocket():
     """Inicia o servidor WebSocket"""
     print("Iniciando WebSocket na porta 5000...")
-    eventlet.wsgi.server(eventlet.listen(('localhost', 5000)), websocket_app)
+    eventlet.wsgi.server(eventlet.listen((os.environ.get('APP_HOST', 'localhost'), 5000)), websocket_app)
 
 @sio.event
 def connect(sid, environ):

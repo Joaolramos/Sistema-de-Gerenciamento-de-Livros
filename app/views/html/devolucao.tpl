@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Devolver Livro</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/css/pagina.css">
 </head>
 <body>
     <div class="container">
@@ -14,7 +14,7 @@
             <label for="loan_id">ID do Empréstimo:</label>
             <input type="text" id="loan_id" name="loan_id" required>
 
-            <label for="return_date">Data de Devolução (DD-MM-YYYY):</label>
+            <label for="return_date">Data de Devolução:</label>
             <input type="date" id="return_date" name="return_date" required>
 
             <button type="submit">Devolver Livro</button>

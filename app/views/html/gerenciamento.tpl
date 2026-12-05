@@ -10,7 +10,7 @@
     <h1>Gerenciamento</h1>
 
     <!-- Mensagem de boas-vindas -->
-    <h2>Bem-vindo ao Sistema da Biblioteca, {{ current_user.username }}!</h2>
+    <h2>Bem-vindo ao Sistema da Biblioteca, <span id="currentUsername">{{ current_user.username }}</span>!</h2>
 
     <!-- Botões de navegação -->
     <button onclick="window.location.href='/cadastrar_livro'">Cadastrar Livro</button>
@@ -40,11 +40,10 @@
         const socket = io("http://localhost:5000", { transports: ["websocket"] });
 
         // Obter o nome do usuário logado do template
-        const username = "{{ current_user.username }}";  // Acessa o atributo username do current_user
+        const username = document.getElementById("currentUsername").textContent;  // Acessa o atributo username do current_user
         console.log("Usuário logado:", username);  // Debug: verifique se o nome está correto
 
         // Notificar o servidor sobre o nome do usuário conectado
-        socket.emit("set_username", username);
 
         // Função para carregar as mensagens salvas
         async function loadMessages() {
@@ -69,6 +68,7 @@
         loadMessages();
 
         socket.on("connect", () => {
+            socket.emit("set_username", username);
             console.log("Conectado ao WebSocket!");
         });
 

@@ -1,3 +1,4 @@
+from pathlib import Path
 from app.models.user_account import UserAccount
 import json
 import uuid
@@ -7,6 +8,7 @@ class DataRecord():
     """Banco de dados JSON para o recurso Usuários"""
 
     def __init__(self):
+        Path("app/controllers/db").mkdir(parents=True, exist_ok=True)
         self.__user_accounts = []
         self.__authenticated_users = {}
         self.read()
@@ -25,8 +27,8 @@ class DataRecord():
                     for data in user_data
                 ]
         except (FileNotFoundError, json.JSONDecodeError):
-            # Se não houver arquivo ou JSON inválido, cria um usuário Guest
-            self.__user_accounts.append(UserAccount('Guest', 'guest@email.com', '010101'))
+            # Uma instalação nova começa sem usuários.
+            self.__user_accounts = []
 
     def save_users(self):
         """Salva usuários no banco de dados JSON"""
@@ -46,8 +48,6 @@ class DataRecord():
 
     def checkUser(self, email, password):
         for user in self.__user_accounts:
-            print(f"Tentando autenticar: {email} - {password}")  # Debug
-            print(f"Usuário salvo: {user.email} - {user.password}")  # Debug
             if user.email == email and user.password == password:
                 session_id = str(uuid.uuid4())  
                 self.__authenticated_users[session_id] = user
@@ -100,7 +100,8 @@ class DataRecord():
 
         user.username = username
         user.email = email
-        user.password = password
+        if password:
+            user.password = password
         self.save_users()
         return {"success": True, "message": "Perfil atualizado com sucesso!"}
 

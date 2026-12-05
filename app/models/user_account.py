@@ -6,12 +6,12 @@ class UserAccount:
 
 class SuperAccount(UserAccount):
 
-    def __init__(self, username, password, permissions):
+    def __init__(self, username, email, password, permissions=None):
 
-        super().__init__(username, password)
+        super().__init__(username, email, password)
         self.permissions= permissions
         if not permissions:
             self.permissions= ['user']
 
     def isAdmin(self):
-        return True
+        return 'admin' in self.permissions

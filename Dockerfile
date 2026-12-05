@@ -5,12 +5,14 @@ FROM python:3.12-slim
 WORKDIR /bmeta
 
 # Atualizar o pip e instalar as bibliotecas necessárias
-RUN pip install --upgrade pip && \
-    pip install bottle eventlet python-socketio reportlab jinja2 pytz filelock
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+ENV APP_HOST=0.0.0.0
 
 # Expor a porta que o aplicativo usa
-EXPOSE 8080
+EXPOSE 8080 5000
 
 # Comando para executar a aplicação
-CMD ["python3", "startserver.py"]
+CMD ["python3", "route.py"]
 

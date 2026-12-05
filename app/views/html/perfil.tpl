@@ -7,6 +7,9 @@
 </head>
 <body>
     <h1>Perfil do Usuário</h1>
+    % if defined('error'):
+    <p role="alert">{{error}}</p>
+    % end
     
     <p><strong>Nome:</strong> {{user.username}}</p>
     <p><strong>E-mail:</strong> {{user.email}}</p>
